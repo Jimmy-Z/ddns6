@@ -1,0 +1,48 @@
+#!/bin/sh
+
+IFACE=$1
+HOST=$2
+TOKEN=$3
+
+BASE_URL="https://update.dedyn.io/"
+
+PREV_IP_FILE=/run/ddns-$HOST-prev-ip
+PREV_IP=$(cat $PREV_IP_FILE 2>/dev/null)
+
+update() {
+	addr=$1
+	if test "x$addr" = "x$PREV_IP"; then
+		echo "\tno change"
+		return
+	fi
+	ret=$(curl --header @- --no-progress-meter \
+"$BASE_URL?hostname=$HOST&myip=&myipv6=$addr" << EOH
+Authorization: Token $TOKEN
+EOH
+)
+	if test "x$ret" = "xgood"; then
+		echo "\tupdate success"
+		PREV_IP=$addr
+		echo "$addr" > $PREV_IP_FILE
+	else
+		echo "\tupdate failed"
+	fi
+}
+
+# example input: 2: enp1s0 inet6 fd00::1/64 scope global ...
+handle() {
+	if test "x$2$3$5$6" != "x${IFACE}inet6scopeglobal"; then
+		return
+	fi
+	# remove cidr len
+	addr=${4%/*}
+	# skip ULA, why is it global?
+	case $addr in "fd"*) return;; esac
+	echo addr: $addr
+	update $addr
+}
+
+ip -6 monitor addr dev $IFACE | while read l; do
+	handle $l
+done
+

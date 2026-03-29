@@ -1,0 +1,12 @@
+[Unit]
+After=network-online.target
+
+[Service]
+Type=exec
+EnvironmentFile=/etc/ddns-dedyn-v6.env
+ExecStart=/opt/ddns-dedyn-v6/ddns-dedyn-v6 $IFACE $HOST $TOKEN
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+
