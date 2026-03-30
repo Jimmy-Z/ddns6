@@ -3,8 +3,10 @@ After=network-online.target
 
 [Service]
 Type=exec
-EnvironmentFile=/etc/ddns-dedyn-v6.env
-ExecStart=/opt/ddns-dedyn-v6/ddns-dedyn-v6 $IFACE $HOST $TOKEN
+EnvironmentFile=/etc/ddns6/%i.env
+LoadCredential=TOKEN:/etc/ddns6/%i.token
+ExecStart=/opt/ddns6/ddns6
+DynamicUser=yes
 Restart=always
 
 [Install]

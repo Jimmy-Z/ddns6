@@ -1,0 +1,17 @@
+#!/bin/sh
+
+if test -z "$1"; then
+	i="cf"
+else
+	i="$1"
+fi
+
+. /etc/ddns6/"$i".env
+TOKEN=$(cat /etc/ddns6/"$i".token)
+
+out=$(printf 'Authorization: Bearer %s' "$TOKEN"|\
+	curl --no-progress-meter -H @- \
+	"https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records")
+
+printf "%s" "$out" | jq '.'
+

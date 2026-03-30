@@ -1,13 +1,63 @@
 #!/bin/sh
 
-IFACE=$1
-HOST=$2
-TOKEN=$3
+if test "$1"; then
+	. /etc/ddns6/"$1".env
+	TOKEN_PATH=/etc/ddns6/"$1".token
+else
+	TOKEN_PATH="${CREDENTIALS_DIRECTORY}"/TOKEN
+fi
 
-BASE_URL="https://update.dedyn.io/"
+chk_args() {
+	for k in "$@"; do
+		eval "v=\${$k}"
+		if test -z "$v"; then
+			echo "$k not set, exit"
+			exit 255
+		fi
+	done
+}
 
-PREV_IP_FILE=/run/ddns-$HOST-prev-ip
-PREV_IP=$(cat $PREV_IP_FILE 2>/dev/null)
+chk_args PROVIDER
+TOKEN=$(cat "$TOKEN_PATH")
+
+case $PROVIDER in
+	"cloudflare") chk_args IFACE HOST TOKEN ZONE_ID RECORD_ID;;
+	"dedyn") chk_args IFACE HOST TOKEN;;
+	*) echo "$PROVIDER not supported"; exit 255;;
+esac
+
+update_cf() {
+	out=$(printf 'Authorization: Bearer %s' "$TOKEN"|\
+		curl --no-progress-meter \
+		-X PATCH \
+		"https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records/$RECORD_ID" \
+		-H 'Content-Type: application/json' \
+		-H @- \
+		-d "{
+	\"name\": \"$HOST\",
+	\"type\": \"AAAA\",
+	\"content\": \"$1\",
+	\"ttl\": 60
+}")
+	if test $? -eq 0 -a "x$(printf '%s' "$out"|jq -r '.success')" = xtrue; then
+		true
+	else
+		false
+	fi
+}
+
+update_dedyn() {
+	out=$(printf '-u %s:%s' "$HOST" "$TOKEN" | \
+		curl --no-progress-meter -K- \
+		"https://update.dedyn.io?myip=preserve&myipv6=$1")
+	if test $? -eq 0 -a "x$out" = xgood; then
+		true
+	else
+		false
+	fi
+}
+
+PREV_IP=""
 
 update() {
 	addr=$1
@@ -15,22 +65,20 @@ update() {
 		echo "\tno change"
 		return
 	fi
-	ret=$(curl --header @- --no-progress-meter \
-"$BASE_URL?hostname=$HOST&myip=&myipv6=$addr" << EOH
-Authorization: Token $TOKEN
-EOH
-)
-	if test "x$ret" = "xgood"; then
+	case $PROVIDER in
+		"cloudflare") update_cf $addr;;
+		"dedyn") update_dedyn $addr;;
+	esac
+	if test "$?" -eq 0; then
 		echo "\tupdate success"
 		PREV_IP=$addr
-		echo "$addr" > $PREV_IP_FILE
 	else
 		echo "\tupdate failed"
 	fi
 }
 
-# example input: 2: enp1s0 inet6 fd00::1/64 scope global ...
 handle() {
+	# example input: 2: enp1s0 inet6 fd00::1/64 scope global ...
 	if test "x$2$3$5$6" != "x${IFACE}inet6scopeglobal"; then
 		return
 	fi
