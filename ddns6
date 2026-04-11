@@ -47,7 +47,7 @@ update_cf() {
 }
 
 update_dedyn() {
-	out=$(printf '-u %s:%s' "$HOST" "$TOKEN" | \
+	out=$(printf -- '-u %s:%s' "$HOST" "$TOKEN"| \
 		curl --no-progress-meter -K- \
 		"https://update.dedyn.io?myip=preserve&myipv6=$1")
 	if test $? -eq 0 -a "x$out" = xgood; then
