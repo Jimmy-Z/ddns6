@@ -42,6 +42,7 @@ update_cf() {
 	if test $? -eq 0 -a "x$(printf '%s' "$out"|jq -r '.success')" = xtrue; then
 		true
 	else
+		printf '\tcf: %s\n' "$out"
 		false
 	fi
 }
@@ -53,6 +54,7 @@ update_dedyn() {
 	if test $? -eq 0 -a "x$out" = xgood; then
 		true
 	else
+		printf '\tdedyn: %s\n' "$out"
 		false
 	fi
 }
